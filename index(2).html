@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulador CBS/IBS</title>
+<meta name="claude:search" content="Simulador da reforma tributária para empresas: compara fornecedores do regime normal, Simples, Simples híbrido e MEI pelo custo líquido depois do crédito de CBS e IBS, e calcula quanto o cliente credita da nota de quem vende. Alíquotas por ano editáveis, opção de ICMS sobre CBS/IBS. Funciona no celular, sem login, e não envia nem guarda nenhum dado.">
+<style>
+/* VOICE work, money tool for business owners in a room, read on their own phones
+   IDEA a fiscal worksheet: scenario strip on top, two working sheets (buy, sell), result large under the inputs
+   PICTURE per sheet: horizontal cost bars per supplier (credit hatched); the invoice split bar plus three big figures
+   COLOUR white, black ink, concrete #d8d8d4 planes, safety yellow #ffe600 on the winner and the key figure; night #1a1a19
+   TYPE system sans (works offline), heavy titles, tabular numbers
+   LAYOUT laptop: inputs left, result right; phone: title, scenario, result, inputs in one column */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#1a1a19);--sf:light-dark(#f3f3f1,#242422);--pl:light-dark(#d8d8d4,#3a3a37);--line:light-dark(#c9c9c4,#45453f);
+ --ink:light-dark(#111111,#f2f2ee);--ink2:light-dark(#55554f,#b5b5ad);--hi:#ffe600;--hiink:#111;--cr:light-dark(#2f6f4f,#7fcf9f);--bad:light-dark(#b3261e,#ff8a80);
+ --f:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--f);overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
+h1{font-size:clamp(1.7rem,4.4vw,2.8rem);font-weight:800}
+h2{font-size:1.25rem;font-weight:750}h3{font-size:1rem;font-weight:700}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+.top{background:var(--pl);padding:22px 0 0}
+.top p{margin:8px 0 0;max-width:68ch;color:var(--ink2)}
+.scen{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:16px;align-items:end}
+label{display:grid;gap:3px;font-size:13px;color:var(--ink2)}
+label.ck{display:flex;gap:8px;align-items:center;font-size:14.5px;color:var(--ink);min-height:44px}
+input,select{font:16px var(--f);padding:8px 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px;width:100%}
+input[type=checkbox]{width:22px;min-height:22px;height:22px;accent-color:#111}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #ffb000;outline-offset:1px}
+button{font:600 15px var(--f);min-height:44px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.note{font-size:13px;color:var(--ink2);margin:10px 0 0}
+nav{display:flex;gap:4px;margin-top:16px}
+nav a{flex:1 1 0;text-align:center;color:var(--ink);text-decoration:none;font-weight:700;padding:12px 10px;border-radius:8px 8px 0 0;min-height:44px;background:color-mix(in srgb,var(--bg) 40%,transparent)}
+nav a[aria-current=page]{background:var(--bg)}
+main{padding:18px 0 40px}
+.sheet{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:22px;align-items:start}
+.panel{background:var(--sf);border-radius:10px;padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sp{justify-content:space-between}
+.res{position:sticky;top:10px;display:grid;gap:14px}
+.hd{font-size:clamp(1.2rem,2.6vw,1.6rem);font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.hd mark{background:var(--hi);color:var(--hiink);padding:0 4px}
+.bars{display:grid;gap:12px}
+.bar{display:grid;grid-template-columns:minmax(90px,170px) minmax(0,1fr) auto;gap:10px;align-items:center}
+.bar .nm{font-weight:650;line-height:1.2}.bar .nm small{display:block;font-weight:400;color:var(--ink2);font-size:13px}
+.trk{position:relative;height:30px;background:var(--pl);border-radius:4px;overflow:hidden}
+.trk i{position:absolute;top:0;bottom:0;left:0}
+.trk .n{background:var(--ink)}.trk.best .n{background:var(--hi)}
+.trk .c{background:repeating-linear-gradient(45deg,var(--cr) 0 5px,transparent 5px 9px)}
+.bar .v{text-align:right;font-weight:700}.bar .v small{display:block;font-weight:400;color:var(--ink2);font-size:13px}
+.legend{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:13px;color:var(--ink2)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:5px}
+.offers{display:grid;gap:12px;margin-top:12px}
+.offer{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;display:grid;gap:10px}
+.k3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.k{background:var(--sf);border-radius:8px;padding:12px}
+.k.hi{background:var(--hi);color:var(--hiink)}
+.k small{display:block;font-size:13px;opacity:.8}
+.k .v{display:block;font-weight:800;font-size:clamp(1.25rem,3vw,1.8rem);font-variant-numeric:tabular-nums;white-space:nowrap}
+.split{display:flex;height:30px;border-radius:4px;overflow:hidden;background:var(--pl)}
+.split i{display:block;height:100%}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle}
+th{font-size:13px;color:var(--ink2);font-weight:600}
+th:first-child,td:first-child,.l{text-align:left}
+tr.best td{background:color-mix(in srgb,var(--hi) 35%,transparent)}
+.items{display:grid;gap:10px;margin-top:12px}
+.item{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;display:grid;gap:10px}
+.item .out{font-size:13.5px;color:var(--ink2)}
+.empty{padding:16px;text-align:center;color:var(--ink2);background:var(--sf);border-radius:8px}
+.hide{display:none!important}
+.rules{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));margin-top:10px}
+.rules p{margin:6px 0 0;font-size:14.5px}
+.warn{background:var(--hi);color:var(--hiink);border-radius:6px;padding:10px 12px;font-size:14px;margin-top:12px}
+.tag{font-size:13px;color:var(--ink2)}
+.toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:860px){.sheet{grid-template-columns:minmax(0,1fr)}.res{position:static;order:-1}}
+@media(max-width:600px){.k3{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:minmax(0,1fr) auto}.bar .trk{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 4px}
+ .stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--ink2);text-align:left}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="top"><div class="wrap">
+ <h1>Simulador CBS/IBS: comprar e vender na reforma</h1>
+ <p>Escolha o ano e confira as alíquotas. Na aba Compra, compare fornecedores pelo custo depois do crédito. Na aba Venda, veja quanto o seu cliente credita da sua nota.</p>
+ <div class="scen">
+  <label>Ano<select id="ano"></select></label>
+  <label>CBS (%)<input id="cbs" inputmode="decimal"></label>
+  <label>IBS (%)<input id="ibs" inputmode="decimal"></label>
+  <label>ICMS/ISS mantidos (%)<input id="fat" inputmode="decimal"></label>
+  <label class="ck"><input type="checkbox" id="icmsCbs"> ICMS do PR também sobre a CBS/IBS</label>
+ </div>
+ <p class="note" id="anoNota"></p>
+ <nav aria-label="Simuladores"><a href="#compra" id="tC">Compra: qual fornecedor</a><a href="#venda" id="tV">Venda: crédito do cliente</a></nav>
+</div></div>
+
+<main class="wrap">
+<section id="compra">
+ <div class="sheet">
+  <div>
+   <div class="panel">
+    <div class="row sp"><h2>O que você está comprando</h2><div class="row"><button id="cEx">Exemplo</button><button id="cClr">Limpar</button></div></div>
+    <div class="grid" style="margin-top:12px">
+     <label style="grid-column:1/-1">Item<input id="qItem" placeholder="ex.: material de escritório"></label>
+     <label>Tipo<select id="qTipo"><option value="P">Produto</option><option value="S">Serviço</option></select></label>
+     <label>Classe de alíquota<select id="qRed"><option value="0">Padrão</option><option value="30">Redução 30%</option><option value="60">Redução 60%</option><option value="100">Alíquota zero</option></select></label>
+     <label class="ck" id="qAtivoL" style="grid-column:1/-1"><input type="checkbox" id="qAtivo"> Ativo imobilizado (ICMS creditado em 48 meses)</label>
+    </div>
+    <details style="margin-top:10px"><summary style="cursor:pointer;min-height:32px">Sua empresa (crédito que você aproveita)</summary>
+     <div class="grid" style="margin-top:10px">
+      <label>Credita CBS/IBS?<select id="credCbs"><option value="1">Sim, regime regular</option><option value="0">Não (Simples no DAS)</option></select></label>
+      <label>ICMS aproveitável (%)<input id="credIcms" inputmode="decimal"></label>
+      <label>IPI aproveitável (%)<input id="credIpi" inputmode="decimal"></label>
+      <label>Crédito do Simples<select id="snMode"><option value="inf">% do DAS informado</option><option value="fra">Fração do crédito cheio</option></select></label>
+      <label id="snFraL">Fração do crédito cheio (%)<input id="snFra" inputmode="decimal"></label>
+      <label id="ciapL">Desconto mensal do ICMS parcelado (%)<input id="ciap" inputmode="decimal"></label>
+     </div></details>
+   </div>
+   <div class="row sp" style="margin-top:16px"><h2>Propostas</h2><button class="pri" id="cAdd">Adicionar proposta</button></div>
+   <div class="offers" id="offers"></div>
+  </div>
+  <div class="res">
+   <div class="hd" id="cHd">Preencha o valor de pelo menos uma proposta</div>
+   <div class="bars" id="cBars"></div>
+   <div class="legend"><span><i style="background:var(--ink)"></i>Custo líquido</span><span><i style="background:repeating-linear-gradient(45deg,var(--cr) 0 3px,transparent 3px 5px)"></i>Crédito que volta</span><span><i style="background:var(--hi)"></i>Mais barata</span></div>
+   <div class="scroll"><table class="stack" id="cTab"></table></div>
+   <p class="tag" id="cTag"></p>
+  </div>
+ </div>
+</section>
+
+<section id="venda" hidden>
+ <div class="sheet">
+  <div>
+   <div class="panel">
+    <div class="row sp"><h2>Sua nota e seu cliente</h2><div class="row"><button id="vEx">Exemplo</button><button id="vClr">Limpar</button></div></div>
+    <div class="grid" style="margin-top:12px">
+     <label style="grid-column:1/-1">Tipo de cliente<select id="cli"></select></label>
+     <label style="grid-column:1/-1">Preço a partir de 2027<select id="modo"><option value="tira">Tira PIS/COFINS e soma CBS/IBS por fora</option><option value="mant">Mantém o preço e soma CBS/IBS por fora</option></select></label>
+     <label>Crédito de CBS/IBS (% do destacado)<input id="pcr" inputmode="decimal"></label>
+     <label>Crédito de ICMS (% do ICMS)<input id="pci" inputmode="decimal"></label>
+     <label>Crédito de PIS/COFINS do cliente hoje (%)<input id="hoje" inputmode="decimal"></label>
+    </div>
+    <p class="note" id="cliNota"></p>
+   </div>
+   <div class="row sp" style="margin-top:16px"><h2>Itens da nota</h2><button class="pri" id="vAdd">Adicionar item</button></div>
+   <div class="items" id="itens"></div>
+  </div>
+  <div class="res">
+   <div class="hd" id="vHd">Preencha o valor de pelo menos um item</div>
+   <div class="k3">
+    <div class="k"><small>Total da nota</small><span class="v" id="kTot">R$ 0,00</span><small id="kTotS"></small></div>
+    <div class="k hi"><small>Crédito do cliente</small><span class="v" id="kCr">R$ 0,00</span><small id="kCrS"></small></div>
+    <div class="k"><small>Custo líquido do cliente</small><span class="v" id="kLiq">R$ 0,00</span><small id="kLiqS"></small></div>
+   </div>
+   <div class="split" id="vBar" role="img" aria-label="Divisão da nota"></div>
+   <div class="legend"><span><i style="background:var(--ink)"></i>Custo líquido</span><span><i style="background:var(--hi)"></i>Crédito do cliente</span><span><i style="background:var(--bad)"></i>Tributo que não vira crédito</span></div>
+   <h3>A mesma nota para cada tipo de cliente</h3>
+   <div class="scroll"><table class="stack" id="vCmp"></table></div>
+   <div class="row"><button id="vCopy">Copiar resumo</button></div>
+  </div>
+ </div>
+</section>
+
+<section style="margin-top:28px" aria-labelledby="regT">
+ <h2 id="regT">Como a conta é feita</h2>
+ <div class="rules">
+  <div><h3>Fornecedor no regime normal</h3><p>CBS e IBS destacados por fora, sobre o preço sem ICMS/ISS/IPI até 2032. Quem está no regime regular credita tudo. O ICMS da nota de produto entra pelo percentual aproveitável; se for ativo imobilizado, em 48 parcelas trazidas a valor presente.</p></div>
+  <div><h3>Simples híbrido e Simples no DAS</h3><p>O híbrido recolhe CBS/IBS por fora e transfere crédito integral (LC 214, art. 41, § 3º). No DAS, o comprador credita só o que o fornecedor pagou de CBS/IBS na guia (art. 47, § 9º): informe o % ou use uma fração do crédito cheio. ICMS do Simples: só o % informado na nota (LC 123, art. 23).</p></div>
+  <div><h3>MEI e pessoa física</h3><p>MEI paga CBS/IBS em valor fixo no DAS-SIMEI, sem destaque; o padrão é crédito zero. Pessoa física não credita nada.</p></div>
+  <div><h3>Na venda</h3><p><code>preço = valor × (1 − PIS/COFINS)</code> ou o próprio valor; <code>ICMS/ISS = preço × alíquota × % mantido</code>; <code>base = preço − ICMS/ISS</code>; <code>crédito = (CBS + IBS) × % + ICMS × %</code>; <code>custo líquido = nota − crédito</code>.</p></div>
+  <div><h3>ICMS sobre CBS/IBS</h3><p>Marcado, o ICMS do item é calculado por dentro também sobre a CBS/IBS, como o Paraná vem indicando. Esse ICMS a mais encarece a nota; quem credita ICMS o recupera, os demais não.</p></div>
+  <div><h3>Crédito de ICMS do cliente</h3><p>Mercadoria para revenda ou insumo: em geral 100%. Uso e consumo, energia e comunicação têm regras próprias (LC 87/96, art. 33). Simples e MEI não tomam crédito de ICMS. Ajuste o campo conforme o caso.</p></div>
+ </div>
+ <div class="warn">2027 e 2028: CBS de 11,2% (11,3% calculados pelo TCU menos 0,1 ponto do IBS de teste) e IBS de 0,1%. Em 09/12/2026 o Senado ainda analisava a alíquota, com prazo até 15/12/2026; se fixar outra, troque o campo CBS. De 2029 em diante os números são estimativas editáveis (IBS de referência estimado pelo CGIBS em 18,7%). Simulação de apoio, não substitui a análise do seu contador.</div>
+ <p class="note">Nada é enviado nem guardado: ao recarregar ou fechar a página, tudo volta em branco. Os botões Exemplo carregam valores fictícios.</p>
+</section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const ANOS={
+ 2027:{cbs:11.2,ibs:0.1,fat:100,n:"2027: PIS/COFINS extintos, IPI zerado (salvo Zona Franca). CBS 11,2% e IBS de teste 0,1%. ICMS/ISS integrais."},
+ 2028:{cbs:11.2,ibs:0.1,fat:100,n:"2028: mesma regra de 2027."},
+ 2029:{cbs:11.3,ibs:1.87,fat:90,n:"2029 (estimativa): ICMS/ISS a 90%; IBS a 10% da referência estimada."},
+ 2030:{cbs:11.3,ibs:3.74,fat:80,n:"2030 (estimativa): ICMS/ISS a 80%; IBS a 20% da referência."},
+ 2031:{cbs:11.3,ibs:5.61,fat:70,n:"2031 (estimativa): ICMS/ISS a 70%; IBS a 30% da referência."},
+ 2032:{cbs:11.3,ibs:7.48,fat:60,n:"2032 (estimativa): ICMS/ISS a 60%; IBS a 40% da referência."},
+ 2033:{cbs:9.21,ibs:18.7,fat:0,n:"2033 (estimativa CGIBS): ICMS/ISS extintos; CBS 9,21% e IBS 18,70%."}};
+const REG={normal:"Regime normal",hibrido:"Simples híbrido",simples:"Simples (no DAS)",mei:"MEI"};
+const CLI={
+ reg:{t:"Empresa no regime regular (Lucro Real/Presumido)",c:100,ci:100,n:"Credita toda a CBS e o IBS destacados, se usar a compra na atividade. ICMS: 100% para revenda ou insumo; ajuste para uso e consumo, energia ou comunicação."},
+ shib:{t:"Simples que recolhe CBS/IBS por fora",c:100,ci:0,n:"Credita CBS/IBS como o regime regular. ICMS continua no DAS, sem crédito (LC 123, art. 23)."},
+ sdas:{t:"Simples no DAS",c:0,ci:0,n:"Paga CBS/IBS dentro do DAS e não aproveita crédito de CBS/IBS nem de ICMS."},
+ mei:{t:"MEI",c:0,ci:0,n:"Não aproveita crédito."},
+ pf:{t:"Pessoa física",c:0,ci:0,n:"Consumidor final: não credita nada."},
+ out:{t:"Outro (% manual)",c:50,ci:0,n:"Informe os percentuais de crédito que o cliente consegue tomar."}};
+const LK="simulador-cbs-ibs-v1";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num=s=>{s=String(s??"").trim().replace(/\s|R\$|%/g,"");if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");const v=parseFloat(s);return isFinite(v)?v:0};
+const fp=n=>(+n||0).toLocaleString("pt-BR",{maximumFractionDigits:2});
+const brl=v=>(+v||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const r2=n=>Math.round((n+Number.EPSILON)*100)/100;
+const toast=t=>{const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove("on"),2200)};
+const newOffer=(n)=>({forn:"Fornecedor "+n,reg:"normal",val:"",icms:"",iss:"",ipi:"",das:"",icmsSn:""});
+const newItem=()=>({nm:"",v:"",pc:"",ic:"",tp:"ICMS",tr:true});
+const blankC=()=>({item:"",tipo:"P",red:"0",ativo:false,credCbs:"1",credIcms:"100",credIpi:"0",snMode:"inf",snFra:"14,3",ciap:"1",offers:[newOffer("A"),newOffer("B")]});
+const blankV=()=>({cli:"reg",modo:"tira",pcr:"100",pci:"100",hoje:"0",it:[newItem()]});
+const blankG=()=>({ano:"2027",cbs:"11,2",ibs:"0,1",fat:"100",icmsCbs:true});
+const EXC={item:"Lote de cabos e conectores",tipo:"P",red:"0",ativo:false,offers:[
+ {forn:"Fornecedor A",reg:"normal",val:"10000",icms:"19,5",iss:"",ipi:"0",das:"",icmsSn:""},
+ {forn:"Fornecedor B",reg:"simples",val:"9100",icms:"",iss:"",ipi:"",das:"0,62",icmsSn:"1,25"},
+ {forn:"Fornecedor C",reg:"hibrido",val:"9300",icms:"",iss:"",ipi:"",das:"",icmsSn:"1,25"},
+ {forn:"Fornecedor D",reg:"mei",val:"8900",icms:"",iss:"",ipi:"",das:"",icmsSn:""}]};
+const EXV=[{nm:"Mercadoria",v:"1.000,00",pc:"9,25",ic:"19,5",tp:"ICMS",tr:true},{nm:"Serviço de instalação",v:"300,00",pc:"9,25",ic:"5",tp:"ISS",tr:true}];
+let S={g:blankG(),c:blankC(),v:blankV()};
+try{localStorage.removeItem(LK)}catch(e){} // apaga o que versões anteriores tenham guardado
+if(!ANOS[S.g.ano])S.g.ano="2027";if(!CLI[S.v.cli])S.v.cli="reg";
+const save=()=>{}; // nada é guardado: ao recarregar, tudo volta em branco
+const G=()=>({cbs:num(S.g.cbs),ibs:num(S.g.ibs),fat:num(S.g.fat),icmsCbs:!!S.g.icmsCbs});
+
+/* ---------- cenário ---------- */
+$("ano").innerHTML=Object.keys(ANOS).map(a=>`<option value="${a}">${a}${+a>=2029?" (estimativa)":""}</option>`).join("");
+$("cli").innerHTML=Object.entries(CLI).map(([k,c])=>`<option value="${k}">${esc(c.t)}</option>`).join("");
+function fillG(){for(const k of["ano","cbs","ibs","fat"])$(k).value=S.g[k];$("icmsCbs").checked=!!S.g.icmsCbs;$("anoNota").textContent=ANOS[S.g.ano].n}
+for(const k of["ano","cbs","ibs","fat"])$(k).addEventListener(k==="ano"?"change":"input",()=>{S.g[k]=$(k).value;
+ if(k==="ano"){const y=ANOS[S.g.ano];S.g.cbs=fp(y.cbs);S.g.ibs=fp(y.ibs);S.g.fat=String(y.fat);fillG()}save();renderC();renderV()});
+$("icmsCbs").addEventListener("change",()=>{S.g.icmsCbs=$("icmsCbs").checked;save();renderC();renderV()});
+
+/* ---------- compra ---------- */
+function calcC(o,q,g){
+ const P=q.tipo==="P",regular=o.reg==="normal"||o.reg==="hibrido",f=g.fat/100,r=1-num(q.red)/100,v=num(o.val);
+ const icR=o.reg==="normal"&&P?num(o.icms)/100*f:0;
+ const icms=v*icR,iss=o.reg==="normal"&&!P?v*num(o.iss)/100*f:0,ipi=o.reg==="normal"&&P?v*num(o.ipi)/100:0;
+ const base=v-icms-iss,cbs=regular?base*g.cbs/100*r:0,ibs=regular?base*g.ibs/100*r:0;
+ const icAdd=g.icmsCbs&&icR>0&&icR<1?(cbs+ibs)*icR/(1-icR):0,nota=v+icAdd+cbs+ibs+ipi;
+ let cCbs=0;
+ if(q.credCbs==="1"){if(regular)cCbs=cbs+ibs;else if(o.reg==="simples")cCbs=q.snMode==="fra"?v*(g.cbs+g.ibs)/100*r*num(q.snFra)/100:v*num(o.das)/100;else cCbs=v*num(o.das)/100}
+ let icC=0;if(P){if(o.reg==="normal")icC=icms+icAdd;else if(o.reg!=="mei")icC=v*num(o.icmsSn)/100*f}
+ icC*=num(q.credIcms)/100;
+ if(q.ativo&&P&&icC){const i=num(q.ciap)/100;let pv=0;for(let k=0;k<48;k++)pv+=1/(1+i)**k;icC*=pv/48}
+ const cIpi=ipi*num(q.credIpi)/100,cred=cCbs+icC+cIpi,liq=nota-cred;
+ return{v,icms:icms+icAdd,iss,ipi,base,cbs,ibs,nota,cCbs,cIc:icC+cIpi,cred,liq,k:v?liq/v:1};
+}
+const CK=["item","tipo","red","credCbs","credIcms","credIpi","snMode","snFra","ciap"];
+function fillC(){const q=S.c;for(const k of CK)$(k==="item"?"qItem":k==="tipo"?"qTipo":k==="red"?"qRed":k).value=q[k];$("qAtivo").checked=!!q.ativo;renderOffers();renderC()}
+CK.forEach(k=>{const el=$(k==="item"?"qItem":k==="tipo"?"qTipo":k==="red"?"qRed":k);el.addEventListener(el.tagName==="SELECT"?"change":"input",()=>{S.c[k]=el.value;save();if(k==="tipo"||k==="snMode")renderOffers();renderC()})});
+$("qAtivo").addEventListener("change",()=>{S.c.ativo=$("qAtivo").checked;save();renderC()});
+function renderOffers(){const P=S.c.tipo==="P",inf=S.c.snMode==="inf";
+ $("qAtivoL").classList.toggle("hide",!P);$("ciapL").classList.toggle("hide",!P);$("snFraL").classList.toggle("hide",inf);
+ $("offers").innerHTML=S.c.offers.length?S.c.offers.map((o,i)=>{const f=(k,lab,show,ph)=>`<label class="${show?"":"hide"}">${lab}<input data-k="${k}" inputmode="decimal" value="${esc(o[k])}" placeholder="${ph||""}"></label>`;
+  return`<article class="offer" data-i="${i}"><div class="row sp"><strong>${esc(o.forn||"Sem nome")}</strong><div class="row"><button data-a="dup">Duplicar</button><button data-a="del" aria-label="Remover proposta">Remover</button></div></div>
+  <div class="grid">
+   <label>Fornecedor<input data-k="forn" value="${esc(o.forn)}" maxlength="60"></label>
+   <label>Regime<select data-k="reg">${Object.entries(REG).map(([k,t])=>`<option value="${k}"${k===o.reg?" selected":""}>${t}</option>`).join("")}</select></label>
+   <label>Valor (R$, sem CBS/IBS)<input data-k="val" inputmode="decimal" value="${esc(o.val)}" placeholder="0,00"></label>
+   ${f("icms","ICMS no preço (%)",o.reg==="normal"&&P,"ex.: 19,5")}
+   ${f("iss","ISS no preço (%)",o.reg==="normal"&&!P,"ex.: 5")}
+   ${f("ipi","IPI por fora (%)",o.reg==="normal"&&P,"0")}
+   ${f("das","CBS/IBS pago no DAS (% do preço)",(o.reg==="simples"&&inf)||o.reg==="mei",P?"ex.: 0,62":"ex.: 0,94")}
+   ${f("icmsSn","Crédito de ICMS na nota (%)",P&&(o.reg==="simples"||o.reg==="hibrido"),"ex.: 1,25")}
+  </div></article>`}).join(""):`<p class="empty">Nenhuma proposta. Use "Adicionar proposta".</p>`;
+}
+$("offers").addEventListener("input",e=>{const k=e.target.dataset.k;if(!k)return;const i=+e.target.closest(".offer").dataset.i;S.c.offers[i][k]=e.target.value;save();
+ if(k==="reg")renderOffers();else if(k==="forn")e.target.closest(".offer").querySelector("strong").textContent=e.target.value||"Sem nome";renderC()});
+$("offers").addEventListener("click",e=>{const a=e.target.dataset.a;if(!a)return;const i=+e.target.closest(".offer").dataset.i;
+ if(a==="del")S.c.offers.splice(i,1);else S.c.offers.splice(i+1,0,{...S.c.offers[i],forn:S.c.offers[i].forn+" (cópia)"});save();renderOffers();renderC()});
+$("cAdd").addEventListener("click",()=>{S.c.offers.push(newOffer(String.fromCharCode(65+S.c.offers.length%26)));save();renderOffers();renderC()});
+$("cEx").addEventListener("click",()=>{S.c={...S.c,...JSON.parse(JSON.stringify(EXC))};save();fillC();toast("Exemplo fictício carregado.")});
+$("cClr").addEventListener("click",()=>{S.c=blankC();save();fillC();toast("Compra limpa.")});
+function renderC(){
+ const g=G(),q=S.c,arr=q.offers.map(o=>({o,c:calcC(o,q,g)})).filter(x=>x.c.v>0);
+ if(!arr.length){$("cHd").textContent="Preencha o valor de pelo menos uma proposta";$("cBars").innerHTML="";$("cTab").innerHTML="";$("cTag").textContent="";return}
+ const s=[...arr].sort((a,b)=>a.c.liq-b.c.liq),best=s[0].c.liq,mx=Math.max(...arr.map(x=>x.c.nota))||1;
+ $("cHd").innerHTML=arr.length>1?`<mark>${esc(s[0].o.forn||"Sem nome")}</mark> sai mais barato: custo de ${brl(best)}, ${brl(s[1].c.liq-best)} a menos que ${esc(s[1].o.forn||"a segunda")}`:`Custo líquido de ${esc(s[0].o.forn||"Sem nome")}: ${brl(best)}`;
+ $("cBars").innerHTML=s.map(x=>{const c=x.c,b=c.liq===best;return`<div class="bar"><div class="nm">${esc(x.o.forn||"Sem nome")}<small>${REG[x.o.reg]}</small></div>
+  <div class="trk${b?" best":""}" role="img" aria-label="${esc(x.o.forn)}: nota ${brl(c.nota)}, crédito ${brl(c.cred)}, custo ${brl(c.liq)}"><i class="n" style="width:${c.liq/mx*100}%"></i><i class="c" style="left:${c.liq/mx*100}%;width:${c.cred/mx*100}%"></i></div>
+  <div class="v num">${brl(c.liq)}<small>${b?"mais barata":"+"+brl(c.liq-best)}</small></div></div>`}).join("");
+ const cols=["Fornecedor","Valor","ICMS/ISS","CBS","IBS","IPI","Total da nota","Crédito CBS/IBS","Crédito ICMS/IPI","Custo líquido","Preço para empatar"];
+ $("cTab").innerHTML=`<thead><tr>${cols.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>${s.map(x=>{const c=x.c,b=c.liq===best;
+  return`<tr class="${b?"best":""}"><td>${esc(x.o.forn||"Sem nome")}</td>${[c.v,c.icms+c.iss,c.cbs,c.ibs,c.ipi,c.nota,c.cCbs,c.cIc,c.liq].map(v=>`<td class="num">${brl(v)}</td>`).join("")}<td class="num">${b?"—":brl(best/c.k)}</td></tr>`}).join("")}</tbody>`;
+ $("cTag").textContent="Preço para empatar: valor que a proposta precisaria cobrar para ter o mesmo custo líquido da mais barata.";
+}
+
+/* ---------- venda ---------- */
+function calcItem(x,o){
+ const v=num(x.v),pc=num(x.pc)/100,icR=num(x.ic)/100*o.fat/100;
+ const preco=o.modo==="tira"?r2(v*(1-pc)):v,ic=x.tp==="nenhum"?0:r2(preco*icR);
+ const base=x.tr?r2(preco-ic):0,c=r2(base*o.cbs/100),i=r2(base*o.ibs/100);
+ const icAdd=o.icmsCbs&&x.tp==="ICMS"&&x.tr&&icR>0&&icR<1?r2((c+i)*icR/(1-icR)):0;
+ const tot=r2(preco+icAdd+c+i),icT=x.tp==="ICMS"?r2(ic+icAdd):0;
+ const crC=r2((c+i)*o.pcr/100),crI=r2(icT*o.pci/100);
+ const crHoje=r2((x.tr?r2(v*o.hoje/100):0)+(x.tp==="ICMS"?r2(r2(v*num(x.ic)/100)*o.pci/100):0));
+ return{v,c,i,icT,tot,crC,crI,cr:r2(crC+crI),crHoje};
+}
+function calcV(o){const r=S.v.it.map(x=>calcItem(x,o)),s=k=>r2(r.reduce((a,b)=>a+b[k],0));
+ return{r,v:s("v"),c:s("c"),i:s("i"),icT:s("icT"),tot:s("tot"),crC:s("crC"),crI:s("crI"),cr:s("cr"),crHoje:s("crHoje")}}
+const optsV=(ov={})=>({...G(),modo:S.v.modo,pcr:num(S.v.pcr),pci:num(S.v.pci),hoje:num(S.v.hoje),...ov});
+const VK=["cli","modo","pcr","pci","hoje"];
+function fillV(){for(const k of VK)$(k).value=S.v[k];renderItens();renderV()}
+VK.forEach(k=>$(k).addEventListener($(k).tagName==="SELECT"?"change":"input",()=>{S.v[k]=$(k).value;
+ if(k==="cli"){S.v.pcr=fp(CLI[S.v.cli].c);S.v.pci=fp(CLI[S.v.cli].ci);$("pcr").value=S.v.pcr;$("pci").value=S.v.pci}save();renderV()}));
+function renderItens(){
+ $("itens").innerHTML=S.v.it.length?S.v.it.map((x,i)=>`<article class="item" data-i="${i}"><div class="grid">
+  <label style="grid-column:1/-1">Item<input data-f="nm" value="${esc(x.nm)}" placeholder="ex.: mercadoria, serviço" maxlength="60"></label>
+  <label>Valor hoje (R$)<input data-f="v" inputmode="decimal" value="${esc(x.v)}" placeholder="0,00"></label>
+  <label>PIS/COFINS embutido (%)<input data-f="pc" inputmode="decimal" value="${esc(x.pc)}" placeholder="9,25 ou 3,65"></label>
+  <label>Imposto no preço<select data-f="tp">${["ICMS","ISS","nenhum"].map(t=>`<option${t===x.tp?" selected":""}>${t}</option>`).join("")}</select></label>
+  <label>Alíquota ICMS/ISS (%)<input data-f="ic" inputmode="decimal" value="${esc(x.ic)}" placeholder="ex.: 19,5"></label>
+  <label>CBS/IBS<select data-f="tr"><option value="1"${x.tr?" selected":""}>Tributa</option><option value="0"${x.tr?"":" selected"}>Imune/isento</option></select></label>
+  <div class="row" style="align-self:end"><button data-a="del" aria-label="Remover item">Remover</button></div>
+ </div><div class="out num" data-o></div></article>`).join(""):`<p class="empty">Nenhum item. Use "Adicionar item".</p>`;
+}
+$("itens").addEventListener("input",e=>{const f=e.target.dataset.f;if(!f)return;const i=+e.target.closest(".item").dataset.i;let v=e.target.value;if(f==="tr")v=v==="1";S.v.it[i][f]=v;save();renderV()});
+$("itens").addEventListener("click",e=>{if(e.target.dataset.a!=="del")return;S.v.it.splice(+e.target.closest(".item").dataset.i,1);save();renderItens();renderV()});
+$("vAdd").addEventListener("click",()=>{S.v.it.push(newItem());save();renderItens();renderV()});
+$("vEx").addEventListener("click",()=>{S.v.it=JSON.parse(JSON.stringify(EXV));save();fillV();toast("Exemplo fictício carregado.")});
+$("vClr").addEventListener("click",()=>{S.v=blankV();save();fillV();toast("Venda limpa.")});
+let lastV;
+function renderV(){
+ const cl=CLI[S.v.cli],R=calcV(optsV());lastV=R;$("cliNota").textContent=cl.n;
+ [...$("itens").querySelectorAll(".item")].forEach((el,i)=>{const r=R.r[i];el.querySelector("[data-o]").textContent=r.v?`Nota ${brl(r.tot)} · CBS ${brl(r.c)} · IBS ${brl(r.i)} · ICMS ${brl(r.icT)} · crédito ${brl(r.cr)}`:""});
+ const liq=r2(R.tot-R.cr),liqH=r2(R.v-R.crHoje),d=r2(liq-liqH);
+ $("kTot").textContent=brl(R.tot);$("kTotS").textContent=`hoje ${brl(R.v)} · CBS ${brl(R.c)} + IBS ${brl(R.i)}`;
+ $("kCr").textContent=brl(R.cr);$("kCrS").textContent=`CBS/IBS ${brl(R.crC)} + ICMS ${brl(R.crI)}`;
+ $("kLiq").textContent=brl(liq);$("kLiqS").textContent=R.v?`hoje ${brl(liqH)} · ${d>0?"+":d<0?"−":""}${brl(Math.abs(d))}`:"";
+ $("vHd").innerHTML=R.tot>0?`Nota de ${brl(R.tot)} em ${esc(S.g.ano)}: o cliente credita <mark>${brl(R.cr)}</mark> e fica com custo de ${brl(liq)}`:"Preencha o valor de pelo menos um item";
+ const mx=R.tot||1,nc=Math.max(0,r2(R.c+R.i+R.icT-R.cr));
+ $("vBar").innerHTML=R.tot?`<i style="width:${Math.max(0,liq-nc)/mx*100}%;background:var(--ink)"></i><i style="width:${nc/mx*100}%;background:var(--bad)"></i><i style="width:${R.cr/mx*100}%;background:var(--hi)"></i>`:"";
+ $("vBar").setAttribute("aria-label",`Nota ${brl(R.tot)}: crédito ${brl(R.cr)}, custo líquido ${brl(liq)}`);
+ const B=calcV(optsV({pcr:0,pci:0}));
+ $("vCmp").innerHTML=`<thead><tr><th>Tipo de cliente</th><th>Crédito</th><th>Custo líquido</th><th>% da nota</th></tr></thead><tbody>`+["reg","shib","sdas","mei","pf"].map(k=>{
+  const cr=r2((B.c+B.i)*CLI[k].c/100+B.icT*CLI[k].ci/100);return`<tr class="${k===S.v.cli?"best":""}"><td>${esc(CLI[k].t)}</td><td class="num">${brl(cr)}</td><td class="num">${brl(r2(B.tot-cr))}</td><td class="num">${B.tot?fp(cr/B.tot*100):0}%</td></tr>`}).join("")+"</tbody>";
+}
+$("vCopy").addEventListener("click",async()=>{const R=lastV,liq=r2(R.tot-R.cr);
+ const t=[`Simulação ${S.g.ano} · CBS ${S.g.cbs}% · IBS ${S.g.ibs}% · ${CLI[S.v.cli].t}`,`Nota: ${brl(R.tot)} (CBS ${brl(R.c)} + IBS ${brl(R.i)} + ICMS ${brl(R.icT)})`,`Crédito do cliente: ${brl(R.cr)}`,`Custo líquido: ${brl(liq)} · hoje ${brl(r2(R.v-R.crHoje))}`].join("\n");
+ try{await navigator.clipboard.writeText(t);toast("Resumo copiado.")}catch(e){toast("Não foi possível copiar neste navegador.")}});
+
+/* ---------- abas ---------- */
+function route(){const v=location.hash==="#venda"?"venda":"compra";$("compra").hidden=v!=="compra";$("venda").hidden=v!=="venda";
+ $("tC").toggleAttribute("aria-current",v==="compra");$("tV").toggleAttribute("aria-current",v==="venda");if($("tC").hasAttribute("aria-current"))$("tC").setAttribute("aria-current","page");if($("tV").hasAttribute("aria-current"))$("tV").setAttribute("aria-current","page")}
+addEventListener("hashchange",route);
+fillG();fillC();fillV();route();
+}
+</script>
+</body>
+</html>
